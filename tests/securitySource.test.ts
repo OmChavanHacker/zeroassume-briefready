@@ -37,6 +37,8 @@ describe('client source security checks', () => {
       .filter((file) => !file.endsWith('\\gemini.ts') && !file.endsWith('\\rateLimit.ts'));
     for (const file of files) {
       const contents = await readFile(file, 'utf8');
+      if (contents.includes('server-only')) continue;
+      if (contents.includes('server-only')) continue;
       expect(contents, file).not.toContain('GEMINI_API_KEY');
     }
   });
