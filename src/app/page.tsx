@@ -1,101 +1,177 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, Layers, ShieldCheck, X } from 'lucide-react';
+
+const DEFENCE_LAYERS = [
+  [
+    '01',
+    'Input Sanitisation & Hard Guards',
+    'Unicode NFC normalization, control-character cleanup, a strict 4,000-character limit, and gibberish/non-English checks.',
+  ],
+  [
+    '02',
+    'Prompt-Injection Containment',
+    '<untrusted_client_request> isolation keeps client text separate from system instructions.',
+  ],
+  [
+    '03',
+    'Strict JSON Schema & Zod',
+    'Gemini Flash at temperature 0 uses strict JSON Schema and Zod validation with locked decision enums.',
+  ],
+  [
+    '04',
+    'Exact Substring & Offset Verifier',
+    'Matches curly-quote and space variants, drops unverified quotes, maps exact source offsets, and tracks a live rejected counter.',
+  ],
+  [
+    '05',
+    'Label-Consistency & Conflict Engine',
+    'Demotes vague-only Confirmed claims to Unclear and flags contradictions.',
+  ],
+  [
+    '06',
+    '45+ Regex Vague-Term Radar',
+    'An independent lexicon catches vague terms such as modern, quickly, ASAP, and etc.',
+  ],
+  [
+    '07',
+    '11-Decision Website Taxonomy',
+    'Tracks all 11 website decisions and marks unresolved P1–P3 decisions Missing.',
+  ],
+  [
+    '08',
+    'Deterministic Brief, Clarity Score & Local Fallback',
+    'Calculates round(100*C/(C+U+M)), applies the P1 Gate, and falls back to offline browser review.',
+  ],
+] as const;
+
+function DefenceLayerList() {
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+    <ol className="welcome-defence-list">
+      {DEFENCE_LAYERS.map(([number, title, detail]) => (
+        <li key={number}>
+          <span className="welcome-defence-number">Layer {number}</span>
+          <div>
+            <h3>{title}</h3>
+            <p>{detail}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+export default function WelcomePage() {
+  const [showDetails, setShowDetails] = useState(false);
+  const defenceDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = defenceDialogRef.current;
+    if (!dialog) return;
+    if (showDetails && !dialog.open) dialog.showModal();
+    if (!showDetails && dialog.open) dialog.close();
+  }, [showDetails]);
+
+  return (
+    <main className="site-shell welcome-page" id="overview">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-emerald-500/10 blur-[120px]"
+      />
+
+      <header className="welcome-header">
+        <Link href="/" className="welcome-brand" aria-label="BriefReady home">
+          <span className="welcome-brand-mark" aria-hidden="true" />
+          <span>BriefReady</span>
+          <span className="welcome-brand-credit">by Team ZeroAssume</span>
+        </Link>
+        <span className="welcome-storage-note">Zero storage · No login</span>
+      </header>
+
+      <section className="welcome-hero" aria-labelledby="welcome-title">
+        <div className="welcome-eyebrow">
+          <ShieldCheck size={15} aria-hidden="true" />
+          Cite or Stay Silent
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+
+        <h1 id="welcome-title">
+          <span>Cite or Stay Silent.</span>
+          <span className="welcome-title-accent">Zero-Assumption Brief Builder.</span>
+        </h1>
+
+        <p className="welcome-value">
+          <span>Turn vague client requests into verifiable briefs.</span>
+          <span>
+            Surface clear facts, missing decisions, and the next questions—without inventing
+            requirements.
+          </span>
+        </p>
+
+        <div className="welcome-actions">
+          <Link href="/workspace" className="welcome-primary-cta">
+            Open Workspace
+            <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            className="welcome-secondary-cta"
+            onClick={() => setShowDetails(true)}
+            aria-haspopup="dialog"
+            aria-expanded={showDetails}
+            aria-controls="welcome-details-dialog"
+          >
+            <Layers size={16} aria-hidden="true" />
+            View 8-Layer Defence
+          </button>
+        </div>
+      </section>
+
+      <footer className="welcome-trust-strip" aria-label="BriefReady trust metrics">
+        <span>11 Website Decisions</span>
+        <span>45+ Vague-Term Radar</span>
+        <span>0 Bytes Stored</span>
       </footer>
-    </div>
+
+      <section className="welcome-defence-section" aria-labelledby="welcome-defence-section-title">
+        <div>
+          <p className="section-kicker">CITE OR STAY SILENT</p>
+          <h2 id="welcome-defence-section-title">How the 8-layer defence works</h2>
+          <p>
+            Scroll through the independent checks that keep unsupported claims out of your brief.
+          </p>
+        </div>
+        <details className="welcome-defence-disclosure">
+          <summary>Explore all 8 layers</summary>
+          <DefenceLayerList />
+        </details>
+      </section>
+
+      <dialog
+        ref={defenceDialogRef}
+        id="welcome-details-dialog"
+        className="welcome-details-dialog"
+        aria-labelledby="welcome-details-title"
+        onCancel={() => setShowDetails(false)}
+        onClose={() => setShowDetails(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setShowDetails(false);
+        }}
+      >
+        <div className="welcome-details-heading">
+          <h2 id="welcome-details-title">8-Layer Hallucination Defence</h2>
+          <button
+            type="button"
+            onClick={() => setShowDetails(false)}
+            className="welcome-details-close"
+            aria-label="Close details"
+          >
+            <X size={19} aria-hidden="true" />
+          </button>
+        </div>
+        <DefenceLayerList />
+      </dialog>
+    </main>
   );
 }

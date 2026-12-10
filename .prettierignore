@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+build
+coverage
+.dist
+*.log
+.env.local
+.env.development
+.env.production
+package-lock.json
+tsconfig.tsbuildinfo
