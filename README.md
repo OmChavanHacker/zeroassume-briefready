@@ -9,7 +9,7 @@ Built by **Team ZeroAssume** — Om Ramdas Chavan & Abhinav Dipak Kadam.
 
 ## Live Demo
 
-🔗 **[Live Application]zeroassume-briefready-plpf6l6pg-team-brand-sentinel.vercel.app
+🔗 zeroassume-briefready-plpf6l6pg-team-brand-sentinel.vercel.app
 
 
 ---
