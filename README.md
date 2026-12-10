@@ -9,7 +9,8 @@ Built by **Team ZeroAssume** — Om Ramdas Chavan & Abhinav Dipak Kadam.
 
 ## Live Demo
 
-🔗 **[Live Application](<<PASTE_LIVE_URL>>)** *(Replace with your deployed Vercel URL)*
+🔗 **[Live Application]zeroassume-briefready-plpf6l6pg-team-brand-sentinel.vercel.app
+
 
 ---
 
@@ -64,11 +65,3 @@ cp .env.example .env.local
 
 # 3. Start the development server
 npm run dev
-Open http://localhost:3000 in your browser.Note: If GEMINI_API_KEY is not set, AI review safely returns a service-unavailable response and the app automatically switches to clearly labeled Local Mode.Environment VariablesVariablePurposeDefaultGEMINI_API_KEYServer-only Google Gen AI API keyNot setGEMINI_MODELGemini Flash-class model IDgemini-2.5-flashGEMINI_DISABLE_THINKINGRequests zero thinking budget where supportedtrueRATE_LIMIT_PER_MINUTEPer-IP request limit20DAILY_CAPDaily request cap per server instance400Available ScriptsCommandDescriptionnpm run devStart Next.js development servernpm run buildRun typecheck, lint, tests, and production buildnpm startStart the production servernpm testRun deterministic Vitest suite (no API key required)npm run typecheckRun TypeScript compiler check (tsc --noEmit)npm run lintRun Next.js ESLint checksnpm run formatFormat codebase with PrettierScope & Implementation StatusPriorityCapabilityStatusNotesMustExact-source quotes, 11 decisions, deterministic score & P1 gateShippedCovered by verifier tests and golden sampleMustLocal Mode & visible AI failure fallbackShippedShared deterministic engine in browserMustEditable brief, checklist, prioritized questions & exportsShippedSession-memory-only with visual labelsShouldGemini JSON extraction with server-only keys & rate limitingShippedRequires GEMINI_API_KEY in deploymentShouldResponsive layout, keyboard access, security headersShippedIncludes source security checksCouldPersistent accounts or saved briefsExcludedIntentionally omitted for zero-storage privacyArchitectural Decisions & Known LimitationsDeterministic Authority: Local detectors and the vague-term radar act as the final gatekeeper; unsupported model suggestions are rejected to prevent hallucinations and prompt injection.Strict Failure Handling: Client API timeout is 8 seconds. Invalid model JSON is never retried or patched—control falls back to Local Mode.English-First Scope: The 11-decision taxonomy is tailored for website projects, and language detection is English-first.Per-Instance Rate Limiting: In-memory rate limiting is best-effort per server instance (not globally coordinated across serverless regions).Zero Persistence: Refreshing the page clears the current request, analysis, and edits. Do not submit confidential client data when using AI Mode.Team ZeroAssumeOm Ramdas Chavan: Strategy & scope, system architecture, API routes, Gemini prompt & schema, verifier engine, lexicon & taxonomy, local fallback, security, and deployment.Abhinav Dipak Kadam: Split-screen UI, evidence pinning, editable brief & checklist, score visualization & exports, research & evaluation, QA, accessibility, and documentation.
----
-
-**Update push karnyasathi (README save kelavar):**
-```powershell
-git add README.md
-git commit -m "docs: polish README for GitHub"
-git push origin main
