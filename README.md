@@ -1,4 +1,4 @@
-Markdown# BriefReady
+# BriefReady
 
 **Cite or Stay Silent.**  
 BriefReady turns a raw client website request into a traceable, editable project brief without inventing requirements. Every evidence quote is deterministically verified against the original request before it can appear in the brief.
