@@ -6,6 +6,7 @@ import type { AnalysisResult, ProjectDomain } from '@/lib/types';
 import { encodeSharePayload } from '@/lib/shareLink';
 import { buildMarkdownExport } from '@/lib/exportDoc';
 import { useState } from 'react';
+import { getTaxonomy } from '@/lib/taxonomy';
 
 interface ExportBarProps {
   questions: AnalysisQuestion[];
@@ -45,14 +46,37 @@ export function ExportBar({
     URL.revokeObjectURL(url);
   }
   async function shareLink() {
-    const fragment = encodeSharePayload({
-      requestText,
-      domain,
-      briefEdits,
-      checklist,
-      questionEdits,
-      selectedQuestionIds,
-    });
+    const activeIds = new Set(getTaxonomy(domain).map((item) => item.id));
+    const edits: Record<string, string> = Object.create(null) as Record<string, string>;
+    for (const id of activeIds) {
+      const state: {
+        b?: string;
+        q?: string;
+        c?: { v: string; d: boolean; e: boolean };
+        s?: boolean;
+      } = {};
+      if (briefEdits[id] !== undefined) state.b = briefEdits[id];
+      if (questionEdits[id] !== undefined) state.q = questionEdits[id];
+      const check = checklist.find((item) => {
+        if (!item || typeof item !== 'object') return false;
+        const entry = item as { decisionId?: string; key?: string; custom?: boolean };
+        return !entry.custom && (entry.decisionId === id || entry.key === id);
+      }) as { value?: string; complete?: boolean; edited?: boolean } | undefined;
+      if (check)
+        state.c = { v: check.value ?? '', d: Boolean(check.complete), e: Boolean(check.edited) };
+      if (selectedQuestionIds.includes(id)) state.s = true;
+      if (Object.keys(state).length) edits[id] = JSON.stringify(state);
+    }
+    let fragment: string;
+    try {
+      fragment = encodeSharePayload({ v: 1, text: requestText, domain, edits });
+    } catch {
+      setShowPrivacy(true);
+      onCopy(
+        'Some edits are too long or invalid to include in a share link. Shorten them and try again.'
+      );
+      return;
+    }
     const url = `${window.location.origin}${window.location.pathname}${fragment}`;
     setShowPrivacy(true);
     if (url.length > 4000) {

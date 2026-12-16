@@ -15,10 +15,14 @@ import { POST } from '../src/app/api/analyze/route';
 import { resetRateLimitForTests } from '../src/lib/rateLimit';
 import { GeminiFailure } from '../src/lib/gemini';
 
-function request(body: string, ip = '203.0.113.1'): Request {
+function request(
+  body: string,
+  ip = '203.0.113.1',
+  extraHeaders: Record<string, string> = {}
+): Request {
   return new Request('http://localhost/api/analyze', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, ...extraHeaders },
     body,
   });
 }
@@ -36,6 +40,18 @@ describe('POST /api/analyze', () => {
     expect((await POST(request('{'))).status).toBe(400);
     expect((await POST(request(JSON.stringify({ text: 'x'.repeat(4001) })))).status).toBe(413);
     expect((await POST(request(JSON.stringify({ text: 'qzxv plm nrt' })))).status).toBe(400);
+    expect(requestMock).not.toHaveBeenCalled();
+  });
+
+  it('blocks cross-site fetches and oversized declared request bodies before parsing', async () => {
+    const crossSite = await POST(request('{', '203.0.113.20', { 'sec-fetch-site': 'cross-site' }));
+    expect(crossSite.status).toBe(403);
+    expect((await crossSite.json()).code).toBe('CROSS_SITE');
+    const oversized = await POST(
+      request('{}', '203.0.113.21', { 'content-length': String(16 * 1024 + 1) })
+    );
+    expect(oversized.status).toBe(413);
+    expect((await oversized.json()).code).toBe('BODY_TOO_LARGE');
     expect(requestMock).not.toHaveBeenCalled();
   });
 

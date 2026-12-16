@@ -171,22 +171,63 @@ export function BriefReadyApp() {
       setShareWarning('Invalid or tampered share link');
       return;
     }
-    setRequestText(payload.requestText);
+    setRequestText(payload.text);
     setDomain(payload.domain);
     const review = runLocalFallback(
-      payload.requestText,
+      payload.text,
       'Shared link re-verified locally',
       payload.domain
     );
-    commitResult(fromReviewResponse(review, payload.requestText), {
+    const restoredAnalysis = fromReviewResponse(review, payload.text);
+    commitResult(restoredAnalysis, {
       kind: 'local',
       label: 'Locally re-verified shared review',
       reason: 'Shared link re-verified locally',
     });
-    setBriefEdits(payload.briefEdits);
-    setChecklist(payload.checklist as ChecklistViewItem[]);
-    setQuestionEdits(payload.questionEdits);
-    setSelectedQuestionIds(payload.selectedQuestionIds);
+    const brief: Record<string, string> = {};
+    const questions: Record<string, string> = {};
+    const selected: string[] = [];
+    const states: Record<string, { v?: string; d?: boolean; e?: boolean }> = {};
+    for (const [id, raw] of Object.entries(payload.edits)) {
+      try {
+        const state = JSON.parse(raw) as {
+          b?: string;
+          q?: string;
+          c?: { v?: string; d?: boolean; e?: boolean };
+          s?: boolean;
+        };
+        if (
+          !state ||
+          typeof state !== 'object' ||
+          Array.isArray(state) ||
+          Object.keys(state).some((key) => !['b', 'q', 'c', 's'].includes(key))
+        )
+          throw new Error('Invalid edit payload');
+        if (typeof state.b === 'string') brief[id] = state.b;
+        if (typeof state.q === 'string') questions[id] = state.q;
+        if (state.c && typeof state.c.v === 'string')
+          states[id] = { v: state.c.v, d: state.c.d, e: state.c.e };
+        if (state.s) selected.push(id);
+      } catch {
+        setShareWarning('Shared link could not be verified — showing locally re-verified review');
+      }
+    }
+    setBriefEdits(brief);
+    setQuestionEdits(questions);
+    setSelectedQuestionIds(selected);
+    setChecklist(
+      restoredAnalysis.checklist.map((item) => {
+        const state = states[item.decisionId];
+        return {
+          ...item,
+          key: item.decisionId,
+          custom: false,
+          edited: state?.e ?? false,
+          complete: state?.d ?? false,
+          value: state?.v ?? item.value,
+        };
+      })
+    );
   }, []);
 
   useEffect(() => {

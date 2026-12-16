@@ -1,4 +1,5 @@
-export type ProjectDomain = 'website' | 'mobile_app' | 'web_app_saas' | 'ai_automation';
+export const PROJECT_DOMAINS = ['website', 'mobile_app', 'web_app_saas', 'ai_automation'] as const;
+export type ProjectDomain = (typeof PROJECT_DOMAINS)[number];
 
 export type DecisionId =
   | 'deliverable_type'

@@ -15,6 +15,15 @@ function failure(code: string, message: string, status: number, headers?: Header
 }
 
 export async function POST(request: Request) {
+  const fetchSite = request.headers.get('sec-fetch-site');
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    return failure('CROSS_SITE', 'Cross-site review requests are not allowed.', 403);
+  }
+  const contentLength = request.headers.get('content-length');
+  if (contentLength && /^\d+$/u.test(contentLength) && Number(contentLength) > 16 * 1024) {
+    return failure('BODY_TOO_LARGE', 'The review request body exceeds 16 KB.', 413);
+  }
+
   let payload: unknown;
   try {
     payload = await request.json();

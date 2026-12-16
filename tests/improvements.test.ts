@@ -51,22 +51,49 @@ describe('multi-domain and share improvements', () => {
   });
   it('round-trips fragment payloads and emits client-ready markdown', () => {
     const payload = {
-      requestText: 'Build a website',
+      v: 1 as const,
+      text: 'Build a website café',
       domain: 'website' as const,
-      briefEdits: { budget: 'User edit' },
-      checklist: [],
-      questionEdits: {},
-      selectedQuestionIds: ['timeline'],
+      edits: { budget: JSON.stringify({ b: 'User edit', s: true }) },
     };
     expect(decodeSharePayload(encodeSharePayload(payload))).toEqual(payload);
     expect(decodeSharePayload('#brief=not%valid')).toBeNull();
-    const forged = btoa(JSON.stringify({ ...payload, quotes: ['unverified quote'] }));
+    const forged = btoa(JSON.stringify({ ...payload, quotes: ['unverified quote'] }))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
     expect(decodeSharePayload(`#brief=${forged}`)).toBeNull();
+    expect(decodeSharePayload(`#brief=${'A'.repeat(20_001)}`)).toBeNull();
+
+    const fragmentFor = (value: unknown) => {
+      const encoded = btoa(JSON.stringify(value))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/g, '');
+      return `#brief=${encoded}`;
+    };
+    expect(decodeSharePayload(fragmentFor({ ...payload, v: 2 }))).toBeNull();
+    expect(
+      decodeSharePayload(fragmentFor({ ...payload, edits: { not_a_taxonomy_id: 'forged' } }))
+    ).toBeNull();
+    expect(
+      decodeSharePayload(
+        fragmentFor(
+          JSON.parse('{"v":1,"domain":"website","text":"ok","edits":{"__proto__":"polluted"}}')
+        )
+      )
+    ).toBeNull();
     const result = runLocalReview('Build a modern website quickly');
     if (!result.analysis) throw new Error('review should be valid');
     const document = buildMarkdownExport(result.analysis, {});
     expect(document).toContain('Clarity Score');
     expect(document).toContain('To be confirmed');
     expect(document).toContain('### P1');
+    const unsafe = runLocalReview('Build website with <script>alert(1)</script> | `inline`');
+    if (!unsafe.analysis) throw new Error('unsafe sample request should be reviewable');
+    const escaped = buildMarkdownExport(unsafe.analysis, { visual_style: '<script> | `text`' });
+    expect(escaped).toContain('&lt;script&gt;');
+    expect(escaped).toContain('\\|');
+    expect(escaped).toContain('\\`');
   });
 });
