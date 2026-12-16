@@ -1,3 +1,5 @@
+export type ProjectDomain = 'website' | 'mobile_app' | 'web_app_saas' | 'ai_automation';
+
 export type DecisionId =
   | 'deliverable_type'
   | 'work_type'
@@ -9,7 +11,27 @@ export type DecisionId =
   | 'audience_purpose'
   | 'definition_of_done'
   | 'budget'
-  | 'hosting_domain';
+  | 'hosting_domain'
+  | 'platforms'
+  | 'publishing'
+  | 'screens_navigation'
+  | 'offline_notifications'
+  | 'backend_integration'
+  | 'design_assets'
+  | 'authentication_roles'
+  | 'workflows_dashboard'
+  | 'database_model'
+  | 'billing'
+  | 'integrations'
+  | 'hosting_deployment'
+  | 'security_privacy'
+  | 'automation_goal'
+  | 'data_sources'
+  | 'model_constraints'
+  | 'evaluation'
+  | 'human_review'
+  | 'data_handling'
+  | 'integration_target';
 
 export type Priority = 'P1' | 'P2' | 'P3';
 export type DecisionStatus = 'Confirmed' | 'Unclear' | 'Missing';
@@ -63,6 +85,7 @@ export interface AnalysisQuestion {
 }
 
 export interface AnalysisResult {
+  domain: ProjectDomain;
   canonicalText: string;
   source: ReviewSource;
   decisions: DecisionResult[];
@@ -109,6 +132,7 @@ export interface ReviewItem {
   risk: string | null;
   isConflict?: boolean;
   source: 'gemini' | 'lexicon' | 'taxonomy' | 'fallback';
+  evidence?: Evidence[];
 }
 
 export interface BriefField {
@@ -138,6 +162,7 @@ export interface ClarityBreakdown {
 }
 
 export interface ReviewResponse {
+  domain: ProjectDomain;
   sourceMode: 'ai' | 'fallback';
   fallbackReason?: string;
   isNonEnglishWarning: boolean;

@@ -1,6 +1,7 @@
 import type { CandidateItem } from './types';
 import type { DecisionId } from './types';
 import { radarCandidates } from './lexicon';
+import { semanticConflictCandidates } from './conflicts';
 
 function firstMatch(text: string, decisionId: DecisionId, pattern: RegExp): CandidateItem | null {
   pattern.lastIndex = 0;
@@ -143,7 +144,41 @@ function allLocalCandidates(text: string): CandidateItem[] {
 }
 
 export function detectLocalCandidates(text: string): CandidateItem[] {
-  const combined = [...allLocalCandidates(text), ...radarCandidates(text)];
+  const domainMatches: Array<[DecisionId, RegExp]> = [
+    ['platforms', /\b(?:iOS|Android|cross-platform)\b/giu],
+    ['publishing', /\b(?:App Store|Play Store|developer account|APK)\b/giu],
+    ['screens_navigation', /\b\d+\s+screens?\b|\b(?:screens?|navigation)\b/giu],
+    ['offline_notifications', /\b(?:offline|push notifications?)\b/giu],
+    ['backend_integration', /\b(?:backend|API integration|REST API)\b/giu],
+    ['design_assets', /\b(?:designs?|assets?|branding)\b/giu],
+    ['authentication_roles', /\b(?:authentication|login|sign in|roles?|permissions|RBAC)\b/giu],
+    ['workflows_dashboard', /\b(?:workflows?|dashboard)\b/giu],
+    ['database_model', /\b(?:database|PostgreSQL|MySQL|data model)\b/giu],
+    ['billing', /\b(?:billing|subscriptions?|payments?)\b/giu],
+    ['integrations', /\b(?:integrations?|third-party|API)\b/giu],
+    ['hosting_deployment', /\b(?:hosting|deployment|deploy|AWS|cloud)\b/giu],
+    ['security_privacy', /\b(?:security|privacy|data retention|encryption)\b/giu],
+    ['automation_goal', /\b(?:automate\w*|automation|AI should|agent should)\b/giu],
+    ['data_sources', /\b(?:data sources?|uploaded? (?:files?|PDFs?)|inputs?)\b/giu],
+    ['model_constraints', /\b(?:Gemini|OpenAI|Claude|LLM|model provider)\b/giu],
+    ['evaluation', /\b(?:accuracy|evaluation|evaluate|success criteria)\b/giu],
+    ['human_review', /\b(?:human review|human approval|fallback|manual review)\b/giu],
+    ['data_handling', /\b(?:privacy|data handling|retention|personal data)\b/giu],
+    ['integration_target', /\b(?:integrate with|integration target|connect to)\b/giu],
+  ];
+  const combined = [
+    ...allLocalCandidates(text),
+    ...radarCandidates(text),
+    ...semanticConflictCandidates(text),
+    ...domainMatches.flatMap(([decisionId, pattern]) =>
+      [...text.matchAll(pattern)].map((match) => ({
+        decisionId,
+        label: 'Confirmed' as const,
+        quote: match[0],
+        source: 'local' as const,
+      }))
+    ),
+  ];
   const unique = new Map<string, CandidateItem>();
   for (const candidate of combined) {
     const key = `${candidate.decisionId}:${candidate.quote.toLocaleLowerCase()}:${candidate.source}`;

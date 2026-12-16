@@ -25,6 +25,7 @@ const candidateFields = {
 export const AnalyzeRequestSchema = z
   .object({
     text: z.string(),
+    domain: z.enum(['website', 'mobile_app', 'web_app_saas', 'ai_automation']).optional(),
   })
   .strict();
 

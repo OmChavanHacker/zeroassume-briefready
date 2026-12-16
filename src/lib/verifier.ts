@@ -1,5 +1,5 @@
 import { findVagueMatches } from './lexicon';
-import { getDecision, TAXONOMY } from './taxonomy';
+import { getDecision, getTaxonomy } from './taxonomy';
 import type {
   AnalysisResult,
   CandidateItem,
@@ -8,9 +8,11 @@ import type {
   DecisionId,
   ReviewSource,
   ValidationResult,
+  ProjectDomain,
 } from './types';
 import { buildBrief, buildChecklist, buildQuestions, scoreAnalysis } from './generators';
 import { sanitizeInput } from './sanitize';
+import { semanticConflictRisk } from './conflicts';
 
 export function validateAndSanitiseInput(input: string): ValidationResult {
   const result = sanitizeInput(input);
@@ -177,9 +179,10 @@ function makeDecision(
   id: DecisionId,
   canonicalText: string,
   candidates: CandidateItem[],
-  rejected: { count: number }
+  rejected: { count: number },
+  domain: ProjectDomain
 ): DecisionResult {
-  const definition = getDecision(id);
+  const definition = getDecision(id, domain);
   const decisionCandidates = candidates.filter((candidate) => candidate.decisionId === id);
   const localQuoteBases = decisionCandidates
     .filter((candidate) => candidate.source !== 'model')
@@ -236,7 +239,11 @@ function makeDecision(
     .filter((item) => item.label === 'Confirmed')
     .map((item) => item.evidence);
   const values = conflictValues(id, confirmedEvidence);
-  const conflict = values.length > 1;
+  const semanticRisk = semanticConflictRisk(
+    id,
+    evidence.map((item) => item.quote)
+  );
+  const conflict = values.length > 1 || semanticRisk !== null;
   const status =
     evidence.length === 0 ? 'Missing' : hasUnclear || conflict ? 'Unclear' : 'Confirmed';
   return {
@@ -245,11 +252,13 @@ function makeDecision(
     priority: definition.priority,
     status,
     evidence,
-    risk: conflict
-      ? 'Your text states this in two different ways, so it cannot be treated as settled.'
-      : status === 'Unclear'
-        ? riskFor(evidence, id)
-        : null,
+    risk:
+      semanticRisk ??
+      (conflict
+        ? 'Your text states this in two different ways, so it cannot be treated as settled.'
+        : status === 'Unclear'
+          ? riskFor(evidence, id)
+          : null),
     conflict,
     whyItMatters: definition.whyItMatters,
   };
@@ -259,11 +268,12 @@ export function verifyCandidates(
   canonicalText: string,
   candidates: CandidateItem[],
   source: ReviewSource,
-  notices: string[] = []
+  notices: string[] = [],
+  domain: ProjectDomain = 'website'
 ): AnalysisResult {
   const rejected = { count: 0 };
-  const decisions = TAXONOMY.map((decision) =>
-    makeDecision(decision.id, canonicalText, candidates, rejected)
+  const decisions = getTaxonomy(domain).map((decision) =>
+    makeDecision(decision.id, canonicalText, candidates, rejected, domain)
   );
   const counts = {
     confirmed: decisions.filter((decision) => decision.status === 'Confirmed').length,
@@ -273,6 +283,7 @@ export function verifyCandidates(
   const scoreResult = scoreAnalysis(decisions, counts);
   return {
     canonicalText,
+    domain,
     source,
     decisions,
     counts,
@@ -280,9 +291,9 @@ export function verifyCandidates(
     verdict: scoreResult.verdict,
     gateApplied: scoreResult.gateApplied,
     blockingP1: scoreResult.blockingP1,
-    brief: buildBrief(decisions),
-    checklist: buildChecklist(decisions),
-    questions: buildQuestions(decisions),
+    brief: buildBrief(decisions, domain),
+    checklist: buildChecklist(decisions, domain),
+    questions: buildQuestions(decisions, domain),
     verifiedQuoteCount: decisions.reduce((total, decision) => total + decision.evidence.length, 0),
     rejectedModelItemsCount: rejected.count,
     notices,

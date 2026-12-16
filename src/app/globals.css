@@ -1787,6 +1787,14 @@ kbd {
   }
 }
 
+@media print {
+  body, .app-shell { background: #fff !important; color: #111 !important; }
+  .app-header, .request-pane, .export-bar, .status-bar, button, input, textarea, nav { display: none !important; }
+  .results-panel, .results-detail-scroll { display: block !important; overflow: visible !important; height: auto !important; }
+  .score-card, .tab-content, .decision-card, .brief-field, .checklist-item { background: #fff !important; color: #111 !important; border-color: #bbb !important; box-shadow: none !important; }
+  .results-detail-scroll { padding: 0 !important; }
+}
+
 :root {
   --math-paper: #f0f2ec;
   --math-ink: #17211d;

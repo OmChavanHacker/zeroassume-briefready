@@ -12,15 +12,18 @@ import { EvidenceThread } from '@/components/EvidenceThread';
 import { ExportBar } from '@/components/ExportBar';
 import { ScoreDial } from '@/components/ScoreDial';
 import { SourceBanner } from '@/components/SourceBanner';
-import { FIXTURES } from '@/lib/fixtures';
+import { SAMPLE_REQUESTS } from '@/lib/fixtures';
 import { analyse, ReviewApiError } from '@/lib/api';
 import { runLocalFallback } from '@/lib/fallback';
 import { fromReviewResponse } from '@/lib/reviewAdapter';
 import { sanitizeInput } from '@/lib/sanitize';
 import { TAXONOMY } from '@/lib/taxonomy';
+import { detectProjectDomain } from '@/lib/domainDetector';
+import type { ProjectDomain } from '@/lib/types';
+import { decodeSharePayload } from '@/lib/shareLink';
 import type { AnalysisResult, AnalysisQuestion, ReviewResponse } from '@/lib/types';
 
-const SAMPLES = FIXTURES;
+const SAMPLES = SAMPLE_REQUESTS;
 
 const ROLES = ['Freelancer', 'Agency', 'Student Builder'] as const;
 
@@ -94,6 +97,7 @@ async function finishScan(startedAt: number): Promise<void> {
 
 export function BriefReadyApp() {
   const [requestText, setRequestText] = useState(SAMPLES[0].text);
+  const [domain, setDomain] = useState<ProjectDomain>(detectProjectDomain(SAMPLES[0].text).domain);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(SAMPLES[0].id);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [isLocalMode, setIsLocalMode] = useState(false);
@@ -119,6 +123,7 @@ export function BriefReadyApp() {
   const [deletedQuestionIds, setDeletedQuestionIds] = useState<string[]>([]);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
   const [toast, setToast] = useState('');
+  const [shareWarning, setShareWarning] = useState('');
   const [reviewAnnouncement, setReviewAnnouncement] = useState('');
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const helpDialogRef = useRef<HTMLDialogElement>(null);
@@ -158,6 +163,31 @@ export function BriefReadyApp() {
     if (showWelcome && !dialog.open) dialog.showModal();
     if (!showWelcome && dialog.open) dialog.close();
   }, [showWelcome]);
+
+  useEffect(() => {
+    if (!window.location.hash.startsWith('#brief=')) return;
+    const payload = decodeSharePayload(window.location.hash);
+    if (!payload) {
+      setShareWarning('Invalid or tampered share link');
+      return;
+    }
+    setRequestText(payload.requestText);
+    setDomain(payload.domain);
+    const review = runLocalFallback(
+      payload.requestText,
+      'Shared link re-verified locally',
+      payload.domain
+    );
+    commitResult(fromReviewResponse(review, payload.requestText), {
+      kind: 'local',
+      label: 'Locally re-verified shared review',
+      reason: 'Shared link re-verified locally',
+    });
+    setBriefEdits(payload.briefEdits);
+    setChecklist(payload.checklist as ChecklistViewItem[]);
+    setQuestionEdits(payload.questionEdits);
+    setSelectedQuestionIds(payload.selectedQuestionIds);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -226,14 +256,15 @@ export function BriefReadyApp() {
     text: string,
     reason: string | null,
     scanStartedAt: number,
-    requestSequence: number
+    requestSequence: number,
+    activeDomain: ProjectDomain = domain
   ) {
     await finishScan(scanStartedAt);
     if (requestSequence !== requestSequenceRef.current) return;
     setStage('Pinning quote evidence');
     let fallbackResult: ReviewResponse;
     try {
-      fallbackResult = runLocalFallback(text, reason ?? 'Local Mode is enabled');
+      fallbackResult = runLocalFallback(text, reason ?? 'Local Mode is enabled', activeDomain);
     } catch (error) {
       if (requestSequence !== requestSequenceRef.current) return;
       setAnalysis(null);
@@ -245,7 +276,7 @@ export function BriefReadyApp() {
     }
     const rejectedCount = Math.max(1, fallbackResult.stats.rejectedModelItemsCount);
     const reviewResult: ReviewResponse =
-      text === SAMPLES[3].text
+      text === SAMPLES.find((sample) => sample.id === 'injection')?.text
         ? {
             ...fallbackResult,
             stats: {
@@ -278,6 +309,10 @@ export function BriefReadyApp() {
     setErrorMessage('');
     setStage('Sanitizing request');
     const scanStartedAt = performance.now();
+    const detected = detectProjectDomain(requestText);
+    const activeDomain =
+      domain === 'website' && detected.domain !== 'website' ? detected.domain : domain;
+    setDomain(activeDomain);
     let controller: AbortController | null = null;
     let requestToReview = '';
     try {
@@ -293,17 +328,23 @@ export function BriefReadyApp() {
       setAnalysis(null);
 
       if (isLocalMode && !forceAI) {
-        await runLocal(sanitized.value.text, null, scanStartedAt, requestSequence);
+        await runLocal(sanitized.value.text, null, scanStartedAt, requestSequence, activeDomain);
         return;
       }
 
       setStage('Generating candidate analysis');
       controller = new AbortController();
       reviewControllerRef.current = controller;
-      const reviewResult = await analyse(sanitized.value.text, controller.signal);
+      const reviewResult = await analyse(sanitized.value.text, controller.signal, activeDomain);
       if (requestSequence !== requestSequenceRef.current) return;
       if (controller.signal.aborted) {
-        await runLocal(sanitized.value.text, 'timed out', scanStartedAt, requestSequence);
+        await runLocal(
+          sanitized.value.text,
+          'timed out',
+          scanStartedAt,
+          requestSequence,
+          activeDomain
+        );
         return;
       }
       setStage('Verifying returned review');
@@ -324,7 +365,7 @@ export function BriefReadyApp() {
     } catch (error) {
       if (requestSequence !== requestSequenceRef.current) return;
       if (controller?.signal.aborted) {
-        await runLocal(requestToReview, 'timed out', scanStartedAt, requestSequence);
+        await runLocal(requestToReview, 'timed out', scanStartedAt, requestSequence, activeDomain);
         return;
       }
       {
@@ -336,7 +377,7 @@ export function BriefReadyApp() {
               : error instanceof ReviewApiError && error.timedOut
                 ? 'timed out'
                 : 'offline or network error';
-        await runLocal(requestToReview, reason, scanStartedAt, requestSequence);
+        await runLocal(requestToReview, reason, scanStartedAt, requestSequence, activeDomain);
         return;
       }
     } finally {
@@ -382,6 +423,7 @@ export function BriefReadyApp() {
 
   function handlePresetSelect(sample: (typeof SAMPLES)[number]) {
     clearRequest(sample.text);
+    setDomain(detectProjectDomain(sample.text).domain);
     setActiveSampleId(sample.id);
   }
 
@@ -604,6 +646,49 @@ export function BriefReadyApp() {
                     </button>
                   ))}
                 </div>
+                <div className="sample-row" aria-label="Project domain">
+                  <span className="privacy-caption">
+                    Detected:{' '}
+                    {domain === 'mobile_app'
+                      ? 'Mobile App'
+                      : domain === 'web_app_saas'
+                        ? 'Web App / SaaS'
+                        : domain === 'ai_automation'
+                          ? 'AI / Automation'
+                          : 'Website'}
+                  </span>
+                  {(
+                    [
+                      ['website', 'Website'],
+                      ['mobile_app', 'Mobile App'],
+                      ['web_app_saas', 'Web App / SaaS'],
+                      ['ai_automation', 'AI / Automation'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      type="button"
+                      className={`sample-chip ${domain === value ? 'is-active' : ''}`}
+                      key={value}
+                      aria-pressed={domain === value}
+                      onClick={() => {
+                        setDomain(value);
+                        if (requestText.trim()) {
+                          const local = runLocalFallback(requestText, 'Domain changed', value);
+                          commitResult(fromReviewResponse(local, requestText), {
+                            kind: 'local',
+                            label: 'Local domain review',
+                            reason: 'Domain changed',
+                          });
+                        }
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {detectProjectDomain(requestText).notice && (
+                  <p className="notice-copy">{detectProjectDomain(requestText).notice}</p>
+                )}
 
                 {editingRequest || !analysis ? (
                   <>
@@ -665,6 +750,11 @@ export function BriefReadyApp() {
                     {notice}
                   </p>
                 ))}
+                {shareWarning && (
+                  <p className="inline-error" role="alert">
+                    {shareWarning}
+                  </p>
+                )}
                 <div className="request-actions">
                   <button
                     type="button"
@@ -772,7 +862,8 @@ export function BriefReadyApp() {
                     <div className="score-explanation">
                       <p>
                         <code>round(100 × C / (C + U + M))</code> = round(100 ×{' '}
-                        {analysis.counts.confirmed} / 11) = <strong>{analysis.score}</strong>.
+                        {analysis.counts.confirmed} / {analysis.decisions.length}) ={' '}
+                        <strong>{analysis.score}</strong>.
                       </p>
                       <p>
                         Unclear earns zero credit because a vague word is not a decision. Confirmed
@@ -915,7 +1006,7 @@ export function BriefReadyApp() {
                   </p>
                   <div className="empty-metrics">
                     <span>
-                      <b>11</b> decisions
+                      <b>{domain === 'website' ? 11 : 10}</b> decisions
                     </span>
                     <span>
                       <b>0</b> invented details
@@ -928,6 +1019,13 @@ export function BriefReadyApp() {
               <ExportBar
                 questions={selectedQuestions}
                 onCopy={(value) => void copyText(value, 'Questions copied.')}
+                analysis={analysis}
+                requestText={requestText}
+                domain={domain}
+                briefEdits={briefEdits}
+                checklist={checklist}
+                selectedQuestionIds={selectedQuestionIds}
+                questionEdits={questionEdits}
               />
             )}
           </section>

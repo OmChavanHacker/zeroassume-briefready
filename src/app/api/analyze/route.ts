@@ -5,6 +5,7 @@ import { detectLocalCandidates, hasNonWebsiteProject } from '@/lib/rules';
 import { validateAndSanitiseInput, verifyCandidates } from '@/lib/verifier';
 import { AnalyzeRequestSchema } from '@/lib/schema';
 import { toReviewResponse } from '@/lib/reviewAdapter';
+import { detectProjectDomain } from '@/lib/domainDetector';
 
 export const runtime = 'nodejs';
 export const maxDuration = 10;
@@ -44,13 +45,14 @@ export async function POST(request: Request) {
   try {
     const modelCandidates = await requestGeminiCandidates(sanitized.sanitizedText);
     const candidates = [...detectLocalCandidates(sanitized.sanitizedText), ...modelCandidates];
+    const domain = parsed.data.domain ?? detectProjectDomain(sanitized.sanitizedText).domain;
     const notices = [...sanitized.notices];
     if (hasNonWebsiteProject(sanitized.sanitizedText)) {
       notices.push(
         'The required-decision set is designed for websites; this request may need a different review.'
       );
     }
-    const analysis = verifyCandidates(sanitized.sanitizedText, candidates, 'ai', notices);
+    const analysis = verifyCandidates(sanitized.sanitizedText, candidates, 'ai', notices, domain);
     return NextResponse.json({
       ok: true,
       source: 'ai',

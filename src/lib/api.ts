@@ -1,5 +1,6 @@
 import { reviewResponseSchema } from './reviewSchema';
 import type { ReviewResponse } from './types';
+import type { ProjectDomain } from './types';
 
 export class ReviewApiError extends Error {
   constructor(
@@ -16,7 +17,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-export async function analyse(text: string, signal?: AbortSignal): Promise<ReviewResponse> {
+export async function analyse(
+  text: string,
+  signal?: AbortSignal,
+  domain: ProjectDomain = 'website'
+): Promise<ReviewResponse> {
   const controller = new AbortController();
   let timedOut = false;
   const timeoutId = setTimeout(() => {
@@ -32,7 +37,7 @@ export async function analyse(text: string, signal?: AbortSignal): Promise<Revie
     const response = await fetch('/api/review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(domain === 'website' ? { text } : { text, domain }),
       signal: controller.signal,
     });
 

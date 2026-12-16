@@ -1,8 +1,10 @@
 import { z } from 'zod';
-import { TAXONOMY } from './taxonomy';
+import { DOMAIN_TAXONOMIES } from './taxonomy';
 import type { DecisionId } from './types';
 
-const decisionIds = TAXONOMY.map((decision) => decision.id) as [DecisionId, ...DecisionId[]];
+const decisionIds = [
+  ...new Set(Object.values(DOMAIN_TAXONOMIES).flatMap((taxonomy) => taxonomy.map((d) => d.id))),
+] as [DecisionId, ...DecisionId[]];
 const itemSchema = z
   .object({
     id: z.string(),
@@ -15,30 +17,41 @@ const itemSchema = z
     risk: z.string().nullable(),
     isConflict: z.boolean().optional(),
     source: z.enum(['gemini', 'lexicon', 'taxonomy', 'fallback']),
+    evidence: z
+      .array(
+        z
+          .object({
+            quote: z.string(),
+            startOffset: z.number().int().nonnegative(),
+            endOffset: z.number().int().positive(),
+            source: z.enum(['model', 'local', 'radar']),
+          })
+          .strict()
+      )
+      .optional(),
   })
   .strict();
 
 export const reviewResponseSchema = z
   .object({
+    domain: z.enum(['website', 'mobile_app', 'web_app_saas', 'ai_automation']).default('website'),
     sourceMode: z.enum(['ai', 'fallback']),
     fallbackReason: z.string().optional(),
     isNonEnglishWarning: z.boolean(),
     injectionDetectedNote: z.boolean(),
     sanitizedText: z.string(),
-    items: z.array(itemSchema).length(TAXONOMY.length),
-    brief: z
-      .array(
-        z
-          .object({
-            decisionId: z.enum(decisionIds),
-            label: z.string(),
-            value: z.string(),
-            isConfirmed: z.boolean(),
-            quote: z.string().nullable(),
-          })
-          .strict()
-      )
-      .length(TAXONOMY.length),
+    items: z.array(itemSchema),
+    brief: z.array(
+      z
+        .object({
+          decisionId: z.enum(decisionIds),
+          label: z.string(),
+          value: z.string(),
+          isConfirmed: z.boolean(),
+          quote: z.string().nullable(),
+        })
+        .strict()
+    ),
     checklist: z.array(
       z
         .object({
@@ -87,7 +100,12 @@ export const reviewResponseSchema = z
   .strict()
   .superRefine((review, context) => {
     const byId = new Map(review.items.map((item) => [item.decisionId, item]));
-    if (byId.size !== TAXONOMY.length) {
+    const taxonomy = DOMAIN_TAXONOMIES[review.domain];
+    if (
+      byId.size !== taxonomy.length ||
+      review.items.length !== taxonomy.length ||
+      review.brief.length !== taxonomy.length
+    ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['items'],
@@ -124,13 +142,26 @@ export const reviewResponseSchema = z
           message: 'Evidence offsets must pin the exact quote.',
         });
       }
+      for (const evidence of item.evidence ?? []) {
+        if (
+          evidence.startOffset >= evidence.endOffset ||
+          evidence.endOffset > review.sanitizedText.length ||
+          review.sanitizedText.slice(evidence.startOffset, evidence.endOffset) !== evidence.quote
+        ) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['items', index, 'evidence'],
+            message: 'Evidence offsets must pin exact quotes.',
+          });
+        }
+      }
     }
 
     if (
       confirmed !== review.clarity.confirmedCount ||
       unclear !== review.clarity.unclearCount ||
       missing !== review.clarity.missingCount ||
-      review.clarity.totalDecisions !== TAXONOMY.length
+      review.clarity.totalDecisions !== taxonomy.length
     ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,

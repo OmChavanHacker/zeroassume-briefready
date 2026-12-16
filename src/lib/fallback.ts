@@ -1,9 +1,11 @@
-import { detectLocalCandidates, hasNonWebsiteProject } from './rules';
+import { detectLocalCandidates } from './rules';
 import { sanitizeInput } from './sanitize';
 import type { AnalysisResult, CandidateItem, SanitizeResult } from './types';
 import { verifyCandidates } from './verifier';
 import { toReviewResponse } from './reviewAdapter';
 import type { ReviewResponse } from './types';
+import type { ProjectDomain } from './types';
+import { detectProjectDomain } from './domainDetector';
 
 export interface FallbackResult {
   input: SanitizeResult;
@@ -24,29 +26,34 @@ function findNamedDeliverable(text: string): CandidateItem | null {
   };
 }
 
-export function runLocalReview(input: string): FallbackResult {
+export function runLocalReview(input: string, domain?: ProjectDomain): FallbackResult {
   const sanitized = sanitizeInput(input);
   if (!sanitized.ok) return { input: sanitized, analysis: null };
   const notices = [...sanitized.value.notices];
-  if (hasNonWebsiteProject(sanitized.value.text)) {
-    notices.push(
-      'The required-decision set is designed for websites; this request may need a different review.'
-    );
-  }
+  const detected = detectProjectDomain(sanitized.value.text);
+  const activeDomain = domain ?? detected.domain;
+  if (!domain && detected.notice) notices.push(detected.notice);
+  if (
+    /\b(?:jaldi|fatafat|turant|abhi chahiye|thoda fast|thoda sa|kuch aisa|bas simple sa|chota sa|baad mein dekh lenge|wagera|vagerah|baki sab|accha sa|badiya|mast|classy sa|ekdum modern|sasta|kam budget|dekh lenge)\b/iu.test(
+      sanitized.value.text
+    )
+  )
+    notices.push('Curated Hinglish patterns were scanned for vague requirements.');
   const candidates = detectLocalCandidates(sanitized.value.text);
   const namedDeliverable = findNamedDeliverable(sanitized.value.text);
   if (namedDeliverable) candidates.unshift(namedDeliverable);
   return {
     input: sanitized,
-    analysis: verifyCandidates(sanitized.value.text, candidates, 'local', notices),
+    analysis: verifyCandidates(sanitized.value.text, candidates, 'local', notices, activeDomain),
   };
 }
 
 export function runLocalFallback(
   input: string,
-  fallbackReason = 'Offline fallback'
+  fallbackReason = 'Offline fallback',
+  domain?: ProjectDomain
 ): ReviewResponse {
-  const result = runLocalReview(input);
+  const result = runLocalReview(input, domain);
   if (!result.analysis) {
     throw new Error(result.input.ok ? 'The request could not be reviewed.' : result.input.message);
   }

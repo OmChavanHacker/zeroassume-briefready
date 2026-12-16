@@ -1,4 +1,4 @@
-import { getDecision, isDecisionId, TAXONOMY } from './taxonomy';
+import { getDecision, isDecisionId } from './taxonomy';
 import type {
   AnalysisResult,
   CandidateSource,
@@ -35,10 +35,12 @@ export function toReviewResponse(
       risk: decision.risk,
       ...(decision.conflict ? { isConflict: true } : {}),
       source: sourceForItem(decision),
+      evidence: decision.evidence,
     };
   });
   const decisionById = new Map(analysis.decisions.map((decision) => [decision.id, decision]));
   const result: ReviewResponse = {
+    domain: analysis.domain,
     sourceMode: analysis.source === 'ai' ? 'ai' : 'fallback',
     ...(fallbackReason ? { fallbackReason } : {}),
     isNonEnglishWarning: analysis.notices.some((notice) => notice.includes('best in English')),
@@ -76,7 +78,7 @@ export function toReviewResponse(
       confirmedCount: analysis.counts.confirmed,
       unclearCount: analysis.counts.unclear,
       missingCount: analysis.counts.missing,
-      totalDecisions: TAXONOMY.length,
+      totalDecisions: analysis.decisions.length,
       p1GateTriggered: analysis.gateApplied,
     },
     stats: {
@@ -92,6 +94,7 @@ export function fromReviewResponse(
   review: ReviewResponse,
   canonicalText: string = review.sanitizedText
 ): AnalysisResult {
+  const domain = review.domain ?? 'website';
   const decisions: DecisionResult[] = review.items.map((item) => {
     if (!isDecisionId(item.decisionId)) throw new Error('Review contains an unknown decision.');
     const status: DecisionStatus = item.label;
@@ -109,21 +112,30 @@ export function fromReviewResponse(
     return {
       id: item.decisionId,
       label: item.decisionLabel,
-      priority: getDecision(item.decisionId).priority,
+      priority: getDecision(item.decisionId, domain).priority,
       status,
-      evidence: hasExactEvidence
-        ? [
-            {
-              quote: item.quote as string,
-              startOffset: item.startOffset as number,
-              endOffset: item.endOffset as number,
-              source: candidateSource(item.source),
-            },
-          ]
-        : [],
+      evidence:
+        item.evidence?.length &&
+        item.evidence.every(
+          (e) =>
+            e.startOffset >= 0 &&
+            e.endOffset <= canonicalText.length &&
+            canonicalText.slice(e.startOffset, e.endOffset) === e.quote
+        )
+          ? item.evidence
+          : hasExactEvidence
+            ? [
+                {
+                  quote: item.quote as string,
+                  startOffset: item.startOffset as number,
+                  endOffset: item.endOffset as number,
+                  source: candidateSource(item.source),
+                },
+              ]
+            : [],
       risk: item.risk,
       conflict: item.isConflict ?? false,
-      whyItMatters: getDecision(item.decisionId).whyItMatters,
+      whyItMatters: getDecision(item.decisionId, domain).whyItMatters,
     };
   });
 
@@ -163,6 +175,7 @@ export function fromReviewResponse(
 
   return {
     canonicalText,
+    domain,
     source: review.sourceMode === 'ai' ? 'ai' : 'local',
     decisions,
     counts: {

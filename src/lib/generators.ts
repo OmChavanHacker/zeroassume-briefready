@@ -1,6 +1,12 @@
-import { priorityRank, TAXONOMY } from './taxonomy';
+import { getTaxonomy, priorityRank } from './taxonomy';
 import { findVagueMatches } from './lexicon';
-import type { AnalysisBriefField, ChecklistItem, AnalysisQuestion, DecisionResult } from './types';
+import type {
+  AnalysisBriefField,
+  ChecklistItem,
+  AnalysisQuestion,
+  DecisionResult,
+  ProjectDomain,
+} from './types';
 
 const CHECKLIST_IDS = [
   'deliverable_type',
@@ -34,8 +40,11 @@ function briefValue(decision: DecisionResult): string {
   return `“${quote}”`;
 }
 
-export function buildBrief(decisions: DecisionResult[]): AnalysisBriefField[] {
-  return TAXONOMY.map((definition) => {
+export function buildBrief(
+  decisions: DecisionResult[],
+  domain: ProjectDomain = 'website'
+): AnalysisBriefField[] {
+  return getTaxonomy(domain).map((definition) => {
     const decision = decisions.find((item) => item.id === definition.id);
     return {
       decisionId: definition.id,
@@ -46,9 +55,13 @@ export function buildBrief(decisions: DecisionResult[]): AnalysisBriefField[] {
   });
 }
 
-export function buildChecklist(decisions: DecisionResult[]): ChecklistItem[] {
-  return CHECKLIST_IDS.map((id) => {
-    const definition = TAXONOMY.find((item) => item.id === id);
+export function buildChecklist(
+  decisions: DecisionResult[],
+  domain: ProjectDomain = 'website'
+): ChecklistItem[] {
+  const ids = domain === 'website' ? CHECKLIST_IDS : getTaxonomy(domain).map((item) => item.id);
+  return ids.map((id) => {
+    const definition = getTaxonomy(domain).find((item) => item.id === id);
     const decision = decisions.find((item) => item.id === id);
     if (!definition || !decision) {
       throw new Error(`Checklist taxonomy entry missing: ${id}`);
@@ -68,7 +81,7 @@ export function buildChecklist(decisions: DecisionResult[]): ChecklistItem[] {
   });
 }
 
-function questionFor(decision: DecisionResult): string {
+function questionFor(decision: DecisionResult, domain: ProjectDomain): string {
   const quote = primaryEvidence(decision);
   if (decision.id === 'visual_style' && decision.status === 'Unclear' && quote) {
     return `What does ${quote} mean to you? Please share two or three websites you like.`;
@@ -84,17 +97,20 @@ function questionFor(decision: DecisionResult): string {
     )
     .find((question): question is string => Boolean(question));
   if (lexiconQuestion) return lexiconQuestion;
-  return TAXONOMY.find((item) => item.id === decision.id)?.question ?? '';
+  return getTaxonomy(domain).find((item) => item.id === decision.id)?.question ?? '';
 }
 
-export function buildQuestions(decisions: DecisionResult[]): AnalysisQuestion[] {
+export function buildQuestions(
+  decisions: DecisionResult[],
+  domain: ProjectDomain = 'website'
+): AnalysisQuestion[] {
   return decisions
     .filter((decision) => decision.status !== 'Confirmed')
     .sort((left, right) => priorityRank(left.priority) - priorityRank(right.priority))
     .map((decision) => ({
       decisionId: decision.id,
       priority: decision.priority,
-      text: questionFor(decision),
+      text: questionFor(decision, domain),
     }));
 }
 
