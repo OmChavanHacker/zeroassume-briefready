@@ -646,7 +646,7 @@ export function BriefReadyApp() {
                     </button>
                   ))}
                 </div>
-                <div className="sample-row" aria-label="Project domain">
+                <div className="sample-row flex flex-wrap gap-1.5" aria-label="Project domain">
                   <span className="privacy-caption">
                     Detected:{' '}
                     {domain === 'mobile_app'
@@ -667,7 +667,7 @@ export function BriefReadyApp() {
                   ).map(([value, label]) => (
                     <button
                       type="button"
-                      className={`sample-chip ${domain === value ? 'is-active' : ''}`}
+                      className={`sample-chip whitespace-nowrap px-2.5 py-1 text-xs ${domain === value ? 'is-active' : ''}`}
                       key={value}
                       aria-pressed={domain === value}
                       onClick={() => {
